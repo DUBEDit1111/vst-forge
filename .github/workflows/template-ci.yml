@@ -1,7 +1,9 @@
 name: template-ci
 
-# Builds the starter template on Windows, macOS and Linux, runs both test
-# batteries and pluginval at strictness 10. Also runs the repo hygiene checks.
+# Builds the VST starter template on Windows, macOS and Linux, runs both test
+# batteries and pluginval at strictness 10. Runs the Max for Live template's
+# self-test (generator, audit, sim twin, planted bugs, freeze) on the same three
+# systems; it needs no Max or Live. Also runs the repo hygiene checks.
 
 on:
   push:
@@ -24,6 +26,24 @@ jobs:
         run: |
           python plugins/vst-forge/skills/vst-forge/tools/new_plugin.py /tmp/Smoke --name Smoke --company "CI" --manufacturer Cico --code Smok
           ! grep -r "ToneDrive" /tmp/Smoke
+
+  m4l:
+    needs: hygiene
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Max for Live template self-test
+        run: python scripts/m4l_selftest.py
 
   build:
     needs: hygiene

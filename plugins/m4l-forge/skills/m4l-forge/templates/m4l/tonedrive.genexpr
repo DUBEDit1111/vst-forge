@@ -1,0 +1,71 @@
+// ToneDrive gen~ codebox: the same DSP as the vst-forge starter engine, line for line,
+// so a Max for Live device and its VST3 port sound identical. sim_twin.py mirrors this file.
+// Fences (each one silently kills the compile in Live): ASCII only; no scientific
+// notation in History initialisers; no Param or History named after a gen~ operator;
+// clamp()/clip() bounds are plain numbers.
+
+Param tone(8000, min=20, max=20000);
+Param drive(0, min=0, max=24);
+Param output(0, min=-24, max=12);
+
+History lfS(0);
+History drS(1);
+History gS(1);
+History z1(0);
+History z2(0);
+History started(0);
+
+glide = exp(-1 / (0.02 * samplerate));
+// clamp() bounds must be plain numbers: a bound made from samplerate can leave a silent
+// device ('undeclared identifier max_NN'). Apply the samplerate ceiling with an if.
+lfC = clamp(tone, 10, 20000);
+if (lfC > 0.45 * samplerate) {
+	lfC = 0.45 * samplerate;
+}
+lfT = log2(lfC);
+drT = dbtoa(clamp(drive, 0, 36));
+gT = dbtoa(clamp(output, -60, 12));
+
+// first sample: start the glides at the restored values so the device never fades in
+if (started == 0) {
+	lfS = lfT;
+	drS = drT;
+	gS = gT;
+	started = 1;
+}
+
+lfS = lfT + (lfS - lfT) * glide;
+drS = drT + (drS - drT) * glide;
+gS = gT + (gS - gT) * glide;
+// land exactly on the target once close: Drive 0 dB is exactly linear and Output 0 dB
+// exactly unity again after any automation move (transparency survives automation)
+if (abs(lfS - lfT) < 0.000000001) {
+	lfS = lfT;
+}
+if (abs(drS - drT) < 0.000000001) {
+	drS = drT;
+}
+if (abs(gS - gT) < 0.000000001) {
+	gS = gT;
+}
+
+g = tan(pi * pow(2, lfS) / samplerate);
+G = g / (1 + g);
+comp = 1 / sqrt(drS);
+
+x1 = in1;
+x2 = in2;
+if (drS > 1) {
+	x1 = tanh(drS * x1) * comp;
+	x2 = tanh(drS * x2) * comp;
+}
+
+v1 = (x1 - z1) * G;
+y1 = v1 + z1;
+z1 = fixdenorm(y1 + v1);
+v2 = (x2 - z2) * G;
+y2 = v2 + z2;
+z2 = fixdenorm(y2 + v2);
+
+out1 = y1 * gS;
+out2 = y2 * gS;

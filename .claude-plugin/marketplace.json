@@ -4,13 +4,18 @@
     "name": "vst-forge contributors"
   },
   "metadata": {
-    "description": "Claude Code skill for vibe-coding VST3/AU audio plugins with JUCE."
+    "description": "Claude Code skills for vibe-coding audio plugins (VST3/AU with JUCE) and Max for Live devices."
   },
   "plugins": [
     {
       "name": "vst-forge",
       "source": "./plugins/vst-forge",
       "description": "Vibe-code VST3/AU audio plugins with Claude: idea interview, verified JUCE starter template, DSP recipes, plain-language knob naming, tests, pluginval 10, packaging and licensing."
+    },
+    {
+      "name": "m4l-forge",
+      "source": "./plugins/m4l-forge",
+      "description": "Vibe-code Max for Live devices with Claude: idea interview, a generator that writes the .amxd from code, gen~ rules, the Live parameter contract, a static audit, a sim twin with measured checks, plain-language knob naming and release packaging."
     }
   ]
 }

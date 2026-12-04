@@ -4,6 +4,8 @@
 
 It packages a workflow that has shipped many VST3 plugins into one installable skill, so you don't have to find out the hard way that bypass clicks, `%TEMP%` breaks MSBuild, or a smoother that never lands exactly ruins transparency.
 
+This repository holds two plugins. **vst-forge** (below) builds VST3/AU plugins with JUCE. **m4l-forge** builds Max for Live devices: see [Max for Live](#max-for-live-m4l-forge).
+
 ## What you get
 
 - **A workflow**: idea interview → one-page plugin card → prove → build → gate → report → release.
@@ -18,7 +20,10 @@ It packages a workflow that has shipped many VST3 plugins into one installable s
 ```
 /plugin marketplace add DUBEDit1111/vst-forge
 /plugin install vst-forge@vst-forge
+/plugin install m4l-forge@vst-forge
 ```
+
+Install either one or both.
 
 **As a plain skill**: copy `plugins/vst-forge/skills/vst-forge` into `~/.claude/skills/` (or your project's `.claude/skills/`).
 
@@ -38,6 +43,34 @@ You can also use the template without Claude:
 python plugins/vst-forge/skills/vst-forge/tools/new_plugin.py ~/dev/WarmTape --name WarmTape --company "My Audio" --manufacturer Myau --code Wtap
 cd ~/dev/WarmTape && ./scripts/build.sh        # Windows: powershell -ExecutionPolicy Bypass -File scripts\build.ps1
 ```
+
+## Max for Live (m4l-forge)
+
+**A Claude Code skill for vibe-coding Max for Live devices.** The device is written by a script, never patched by hand, so it can always be rebuilt and every change is checked in seconds without opening Live.
+
+- **A generator** (`make_device.py`) that writes a readable `.maxpat` and a `.amxd` from a table of dials and a gen~ codebox file. Output is byte-identical on every run.
+- **A static audit** for the things Max and Live fail on silently: duplicate parameter names, cords to missing inlets, controls outside the 169 px device strip, gen~ code that compiles to nothing, a dial whose range differs from its gen~ Param.
+- **A sim twin**: the gen~ maths in Python with measured checks (−3.01 dB at cutoff, bounded drive, no zipper, mono stays mono, exact unity after automation).
+- **Tools**: `new_device.py` (copy and rename the template), `plant_bug.py` (break a scratch copy and report which checks went red), `check_labels.py`, and `freeze-amxd.mjs` (embed dependencies without Max).
+- **References**: setup, workflow, the `.amxd` format, the Live parameter contract, gen~ rules, labels and layout, testing, release.
+- **A browser prototype** of the same effect for trying a sound before building a device.
+
+Quick start: you need Ableton Live 12 with Max for Live, Python 3.9+ and (for freezing) Node 18+. Then say:
+
+> Make me a Max for Live audio effect: a gentle tape-style saturator with a tone knob. Use the m4l-forge skill.
+
+Or without Claude:
+
+```bash
+python plugins/m4l-forge/skills/m4l-forge/tools/new_device.py ~/dev/WarmTape --name WarmTape
+cd ~/dev/WarmTape && python make_device.py && python audit_device.py && python sim_twin.py
+```
+
+Then drag `WarmTape.amxd` onto a track in Live.
+
+**What is and is not verified.** `python scripts/m4l_selftest.py` scaffolds a device, runs the gate, plants 17 bugs and requires each to be caught, and runs in CI on Windows, macOS and Linux. Nothing in CI opens Max or Live, so a passing self-test does not prove a device loads: load it in Live and check the log. The untouched template was loaded in Live 12.4 on Windows (December 2026): it compiled, the log was clean, and its filter response measured in Live matched the closed-form curve within 0.01 dB at three settings. The container writer is the one used for devices that load in Live 12.4 on Windows; a load on macOS has not been confirmed yet. The template is an audio effect; instruments and MIDI effects follow the notes in [02-max-for-live.md](plugins/m4l-forge/skills/m4l-forge/references/02-max-for-live.md).
+
+Devices you generate are your own. They contain no JUCE code, so the JUCE licence below does not apply to them.
 
 ## Licensing: read this before you share a plugin
 

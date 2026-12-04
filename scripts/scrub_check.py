@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKIP_DIRS = {".git", "build", "__pycache__", "node_modules"}
-TEXT = {".md", ".py", ".txt", ".h", ".cpp", ".ps1", ".sh", ".json", ".yml", ".yaml", ""}
+TEXT = {".md", ".py", ".txt", ".h", ".cpp", ".ps1", ".sh", ".json", ".yml", ".yaml", ".mjs", ".js", ".genexpr", ".html", ""}
 
 PATTERNS = [
     (r"[A-Za-z]:\\Users\\(?!<)[A-Za-z0-9._-]+", "absolute Windows home path"),

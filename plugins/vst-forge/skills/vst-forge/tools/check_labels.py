@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check device UI labels against the vst-forge knob-naming rules (references/04-parameters-ui.md).
+"""Check device UI labels against the knob-naming rules (references/04-parameters-ui.md).
 
 Reads parameter labels from a built Max device (.amxd / .maxpat / .json), a
 generator script (.mjs / .js / .py), JUCE source (.cpp / .h), or a plain text
@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LEXICON = HERE.parent / "references" / "lexicon.md"  # vst-forge layout
+LEXICON = HERE.parent / "references" / "lexicon.md"
 SHORT_MAX = 15
 
 

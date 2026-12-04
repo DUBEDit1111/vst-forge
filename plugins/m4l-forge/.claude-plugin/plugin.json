@@ -1,0 +1,10 @@
+{
+  "name": "m4l-forge",
+  "version": "0.1.0",
+  "description": "Vibe-code Max for Live devices with Claude: idea interview, a generator that writes the .amxd from code, gen~ rules, the Live parameter contract, a static audit, a sim twin with measured checks, plain-language knob naming and release packaging.",
+  "author": {
+    "name": "vst-forge contributors"
+  },
+  "license": "MIT",
+  "keywords": ["max-for-live", "m4l", "ableton", "gen", "amxd", "dsp", "audio-effect", "music"]
+}

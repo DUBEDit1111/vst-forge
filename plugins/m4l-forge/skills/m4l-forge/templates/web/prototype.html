@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype: ToneDrive</title>
+<style>
+  :root { --bg:#f6f5f2; --fg:#1d1d1b; --mute:#6b6a66; --accent:#c4501c; --panel:#ffffff; --line:#dddbd5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151514; --fg:#ecebe7; --mute:#9a9893; --panel:#1f1f1d; --line:#33322f; } }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px 16px; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .q { color:var(--mute); margin:0 0 20px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:14px; }
+  label { display:grid; grid-template-columns:90px 1fr 90px; gap:10px; align-items:center; margin:6px 0; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  button { font:inherit; padding:6px 14px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--fg); cursor:pointer; }
+  button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  pre { margin:0; font:13px/1.5 ui-monospace, monospace; white-space:pre-wrap; }
+  .changed { color:var(--accent); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ToneDrive prototype</h1>
+  <p class="q"><b>Question:</b> does a 20 ms log-frequency glide on Tone sound smooth on fast sweeps, and does 1/&radic;drive keep the level steady as Drive goes up? (Throwaway: the verdict goes in the project handoff.)</p>
+
+  <section>
+    <div class="row">
+      <button id="play">Play</button>
+      <button data-src="saw">Saw 110 Hz</button><button data-src="noise">Noise</button><button data-src="drums">Click loop</button>
+    </div>
+    <label>Tone <input id="tone" type="range" min="0" max="1" step="0.001"><span id="toneV"></span></label>
+    <label>Drive <input id="drive" type="range" min="0" max="24" step="0.1"><span id="driveV"></span></label>
+    <label>Output <input id="output" type="range" min="-24" max="12" step="0.1"><span id="outputV"></span></label>
+  </section>
+
+  <section>
+    <div class="row" id="scenarios">
+      <button data-sc="sweep">Fast Tone sweep</button>
+      <button data-sc="drive">Drive 0 &rarr; 24 dB</button>
+      <button data-sc="extreme">Extremes</button>
+    </div>
+    <p class="q" id="scText">Pick a scenario: each resets to the same start every time.</p>
+  </section>
+
+  <section><pre id="state"></pre></section>
+</main>
+
+<script>
+// ---- PURE MODULE: no DOM in here. This is what survives as the oracle for gen~/C++. ----
+const ToneDrive = (() => {
+  const create = (sr) => ({ sr, lfS: Math.log2(20000), drS: 1, gS: 1, z: [0, 0], started: false });
+  const targets = (st, p) => ({
+    lfT: Math.log2(Math.min(Math.max(p.tone, 10), 0.45 * st.sr)),
+    drT: 10 ** (Math.min(Math.max(p.drive, 0), 36) / 20),
+    gT: 10 ** (Math.min(Math.max(p.output, -60), 12) / 20),
+  });
+  // process a block in place: (state, [L, R], params) -> state
+  function process(st, io, p) {
+    const glide = Math.exp(-1 / (0.02 * st.sr));
+    const { lfT, drT, gT } = targets(st, p);
+    if (!st.started) { st.lfS = lfT; st.drS = drT; st.gS = gT; st.started = true; }
+    for (let i = 0; i < io[0].length; i++) {
+      st.lfS = lfT + (st.lfS - lfT) * glide;
+      st.drS = drT + (st.drS - drT) * glide;
+      st.gS = gT + (st.gS - gT) * glide;
+      if (Math.abs(st.lfS - lfT) < 1e-9) st.lfS = lfT;
+      if (Math.abs(st.drS - drT) < 1e-9) st.drS = drT;
+      if (Math.abs(st.gS - gT) < 1e-9) st.gS = gT;
+      const g = Math.tan(Math.PI * 2 ** st.lfS / st.sr), G = g / (1 + g), comp = 1 / Math.sqrt(st.drS);
+      for (let c = 0; c < 2; c++) {
+        let x = io[c][i];
+        if (st.drS > 1) x = Math.tanh(st.drS * x) * comp;
+        const v = (x - st.z[c]) * G, y = v + st.z[c];
+        st.z[c] = y + v;
+        io[c][i] = y * st.gS;
+      }
+    }
+    return st;
+  }
+  return { create, process };
+})();
+if (typeof module !== "undefined") module.exports = ToneDrive;   // lets node test the module
+
+// ---- PAGE: everything below may touch the DOM; nothing flows back into the module. ----
+if (typeof document !== "undefined") {
+  const $ = (id) => document.getElementById(id);
+  const toneHz = (u) => 20 * 1000 ** u;                  // log travel, 1 kHz near the middle
+  const P = { tone: 8000, drive: 0, output: 0, src: "saw" };
+  let ctx, node, st, playing = false, last = {};
+
+  function source(n, sr, t0) {
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const t = (t0 + i) / sr;
+      out[i] = P.src === "saw" ? 0.3 * (2 * ((t * 110) % 1) - 1)
+             : P.src === "noise" ? 0.2 * (Math.random() * 2 - 1)
+             : ((t0 + i) % Math.round(sr / 2) < 40 ? 0.8 : 0);
+    }
+    return out;
+  }
+  let clock = 0;
+  function start() {
+    ctx = ctx || new AudioContext();
+    st = ToneDrive.create(ctx.sampleRate); clock = 0;
+    node = ctx.createScriptProcessor(1024, 0, 2);       // fine for a prototype; AudioWorklet in the real app
+    node.onaudioprocess = (e) => {
+      const L = source(1024, ctx.sampleRate, clock), R = L.slice(); clock += 1024;
+      ToneDrive.process(st, [L, R], P);
+      e.outputBuffer.copyToChannel(L, 0); e.outputBuffer.copyToChannel(R, 1);
+      render();
+    };
+    node.connect(ctx.destination); ctx.resume();
+  }
+  function render() {
+    const now = { tone: P.tone.toFixed(0) + " Hz", drive: P.drive.toFixed(1) + " dB", output: P.output.toFixed(1) + " dB",
+      source: P.src, "glided tone": st ? (2 ** st.lfS).toFixed(0) + " Hz" : "-",
+      "level comp": st ? (1 / Math.sqrt(st.drS)).toFixed(3) : "-" };
+    $("state").innerHTML = Object.entries(now).map(([k, v]) =>
+      `<span class="${last[k] !== v && k in last ? "changed" : ""}">${k.padEnd(12)} ${v}</span>`).join("\n");
+    last = now;
+    $("toneV").textContent = now.tone; $("driveV").textContent = now.drive; $("outputV").textContent = now.output;
+  }
+  const sync = () => { $("tone").value = Math.log(P.tone / 20) / Math.log(1000); $("drive").value = P.drive; $("output").value = P.output; render(); };
+  $("tone").oninput = (e) => { P.tone = toneHz(+e.target.value); render(); };
+  $("drive").oninput = (e) => { P.drive = +e.target.value; render(); };
+  $("output").oninput = (e) => { P.output = +e.target.value; render(); };
+  $("play").onclick = () => { playing = !playing; $("play").classList.toggle("on", playing);
+    if (playing) start(); else if (node) { node.disconnect(); node = null; } };
+  document.querySelectorAll("[data-src]").forEach((b) => b.onclick = () => { P.src = b.dataset.src; render(); });
+  const SC = {
+    sweep: ["Listen for zipper or steps while Tone sweeps 20 Hz to 20 kHz in 0.3 s and back.", async () => {
+      P.src = "saw"; P.drive = 0; P.output = 0;
+      for (const [a, b] of [[0, 1], [1, 0]]) for (let k = 0; k <= 30; k++) { P.tone = toneHz(a + (b - a) * k / 30); sync(); await new Promise((r) => setTimeout(r, 10)); }
+    }],
+    drive: ["Listen: loudness should stay roughly level while the tone thickens.", async () => {
+      P.src = "saw"; P.tone = 20000; P.output = 0;
+      for (let k = 0; k <= 48; k++) { P.drive = k / 2; sync(); await new Promise((r) => setTimeout(r, 60)); }
+    }],
+    extreme: ["Should never blow up or go silent: max drive, min tone, max output.", async () => {
+      P.src = "noise"; P.tone = 20; P.drive = 24; P.output = 12; sync();
+    }],
+  };
+  document.querySelectorAll("[data-sc]").forEach((b) => b.onclick = () => {
+    const [text, run] = SC[b.dataset.sc]; $("scText").textContent = text;
+    if (!playing) $("play").click();
+    run();
+  });
+  sync();
+}
+</script>
+</body>
+</html>
