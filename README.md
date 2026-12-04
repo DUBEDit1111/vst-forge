@@ -72,6 +72,8 @@ Then drag `WarmTape.amxd` onto a track in Live.
 
 Devices you generate are your own. They contain no JUCE code, so the JUCE licence below does not apply to them.
 
+m4l-forge is not affiliated with or endorsed by Ableton or Cycling '74. "Ableton", "Live", "Max", "Max for Live" and "Cycling '74" are their owners' trademarks and are used here only to say what the tool works with. The tool writes the standard Max patcher JSON inside the `.amxd` container and ships no Ableton or Cycling '74 files. Don't copy Ableton's stock devices, presets or samples into a device you share or sell: Ableton's licence doesn't allow that. Not legal advice.
+
 ## Licensing: read this before you share a plugin
 
 This repository (skill text, template, tools) is MIT-licensed. **The plugins you build link JUCE, which is AGPLv3 or commercially licensed.** Open-source your plugin under AGPLv3, or register at least the free JUCE Starter licence (closed source up to $20k revenue) before you distribute it. Details: [08-licensing.md](plugins/vst-forge/skills/vst-forge/references/08-licensing.md). Not legal advice.
