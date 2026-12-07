@@ -1,8 +1,9 @@
 // ToneDrive gen~ codebox: the same DSP as the vst-forge starter engine, line for line,
 // so a Max for Live device and its VST3 port sound identical. sim_twin.py mirrors this file.
-// Fences (each one silently kills the compile in Live): ASCII only; no scientific
-// notation in History initialisers; no Param or History named after a gen~ operator;
-// clamp()/clip() bounds are plain numbers.
+// Fences (each silently killed a real compile): ASCII only; no scientific
+// notation in History initialisers; clamp()/clip() bounds are plain numbers.
+// Also no Param or History named after a gen~ operator: a free safe default (six such
+// Param names compiled fine in Live 12.4.16, 2026-12-06).
 
 Param tone(8000, min=20, max=20000);
 Param drive(0, min=0, max=24);

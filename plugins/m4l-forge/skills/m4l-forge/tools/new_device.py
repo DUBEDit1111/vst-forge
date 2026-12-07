@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "m4l"
-FILES = ["make_device.py", "audit_device.py", "sim_twin.py", "freeze-amxd.mjs", "tonedrive.genexpr"]
+FILES = ["make_device.py", "audit_device.py", "sim_twin.py", "maxcheck.py", "freeze-amxd.mjs", "tonedrive.genexpr"]
 
 
 def fail(msg: str) -> None:

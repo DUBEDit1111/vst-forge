@@ -36,7 +36,7 @@ python <skill-dir>/tools/plant_bug.py . --file make_device.py \
 Exit 0 means caught. Exit 1 means every check stayed green: add or sharpen a check. Note beside each check which planted bug it caught.
 
 - **Windows PowerShell strips the inner double quotes** from the second example, and the tool then finds 0 matches. Put the text in files and pass `--find-file` / `--replace-file`, or run the command from Git Bash.
-- A DSP change planted in the `.genexpr` can never be caught: the measured checks run the twin. Plant DSP bugs in `sim_twin.py`; plant fence and Param bugs in the `.genexpr`.
+- Offline, a DSP change planted in the `.genexpr` can never be caught: the measured checks run the twin. Plant DSP bugs in `sim_twin.py`; plant fence and Param bugs in the `.genexpr`. Only `maxcheck.py` (below) runs the gen code itself.
 
 ### Worked bounds
 
@@ -60,17 +60,36 @@ Exit 0 means caught. Exit 1 means every check stayed green: add or sharpen a che
 | Rung | Tool | Time | Catches |
 |---|---|---|---|
 | Sim twin | `python sim_twin.py` | seconds | wrong maths, instability, zipper, rate dependence |
-| Static audit | `python audit_device.py` | < 1 s | duplicate longnames, bad cords, layout overflow, gen~ fences, dial/Param mismatch, twin Params drift |
+| Static audit | `python audit_device.py` | < 1 s | duplicate longnames, bad cords, layout overflow, gen~ fences, dial/Param mismatch, twin Params drift, dead controls (dial not cabled to gen~, Param with no dial or two, Param the code never reads), Max patch traps (#0, dspstate~ with latency, bare `change`, commas into `line~`, live.text parameters, `live.thisdevice` cords, stored meters, parameters written at load), js not ES5 or missing, gen~ code traps (scientific notation or literals above int32 anywhere, late function definitions, top-level `?:` on Params, for-loop values read after the loop); WARN on long reassignment chains |
 | Label check | `tools/check_labels.py <Device>.amxd` | < 1 s, when a label changed | jargon, code names, invented abbreviations |
+| Real Max | `python maxcheck.py` (`--runs 3` = cold start) | 30 s a run, needs Max | gen~ code Max will not compile, gen~ that drifted from the twin, faults that fail only a session's first compile |
 | Live load | drop the `.amxd` on a track | 1 min | container errors, gen~ compile failure, missing dependencies |
 | Live checklist | below | minutes | automation, save/reopen, clicks, CPU |
 | Ears | blind A/B on real audio | the user's time | everything measurements miss |
 
-The first two run after every change, the label check whenever a label changes. The Live rungs need the user's Live: ask before using a set they are working in, batch what you need, and say which rungs have not been run.
+The first two run after every change, the label check whenever a label changes, and `maxcheck.py` after every DSP change and before every release (`--runs 3` before a release). The Live rungs need the user's Live: ask before using a set they are working in, batch what you need, and say which rungs have not been run.
 
-### What the twin does not prove
+### Dead controls
 
-The twin is hand-mirrored from the genexpr. The audit proves the Params match (names, defaults, ranges). It cannot prove the DSP lines match. After a DSP change, re-read both files side by side. Signs of drift in Live: a dial that does nothing (Param name mismatch or failed compile), or a sound that differs from what the twin measured.
+A control that does nothing passes a load in Live and sounds "fine": nobody notices until a user turns it. Three layers catch it:
+
+- **Audit** (wiring): every dial reaches gen~ through `prepend <Param>`; every Param is set by exactly one dial; every Param is read somewhere in the code.
+- **Twin** (sound): the generic check "Control 'x' moves the output" sets each `PARAMS` entry to its min and its max and requires the output on noise to differ from the defaults by more than −40 dB. A control you add is covered with no new code. A control that only acts together with another (a mode switch, a depth at zero) needs its own check.
+- **maxcheck.py** (real gen~): refuses to run unless some scenario moves every Param from its default, so each control is compared with the twin in Max.
+
+### What the twin does not prove, and the rung that does
+
+The twin is hand-mirrored from the genexpr. The audit proves the Params match (names, defaults, ranges). It cannot prove the DSP lines match, and nothing offline makes Max compile the code. `maxcheck.py` closes both gaps:
+
+- It opens Max with no audio device (NonRealTime driver: silent, faster than real time) and runs the gen~ code taken from the **built** `.maxpat`, so it tests what ships, not the source file.
+- Each scenario in its `SCENARIOS` table is a separate gen~ with its own Param values, fed stereo noise. Input and output are recorded; then the twin runs on the same recorded input and the two outputs must match within −60 dB. The template measures about −149 dB.
+- A silent output is reported as `gen~ silent: did it compile?`, a mismatch as `gen~ and twin differ`. A run where Max writes no usable audio is INCONCLUSIVE (exit 2), never a pass.
+- `--runs N` launches a fresh Max N times. Each launch is the first compile of a Max session, which is where some gen~ faults show (a device silent on the first load of a set and fine after a reload).
+- When the device changes, change `SCENARIOS` with it: defaults, each audible control far from its default, and the extremes. A planted 1 % filter-gain drift failed 2 of the template's 4 scenarios and passed the other 2, so one scenario is not enough.
+
+Proven on the template (Windows, Live 12 Suite's Max): the untouched device passes 3 of 3 cold runs; a genexpr-only filter drift and a genexpr typo that Max refuses both pass the audit and the twin and fail `maxcheck.py`. `python scripts/m4l_selftest.py --max` repeats this.
+
+What it still does not prove: that the device loads in Live, that the dials reach gen~, or other sample rates and vector sizes. It needs no Live, and Live can stay open; but no other Max may be running (a second Max hands the test patch to the first, and the takes come back empty). Max reopens leftover test patches listed in its Crash Recovery folder; `maxcheck.py` deletes only logs of finished Max runs that name nothing but temp-folder test patches.
 
 ### Live load check
 

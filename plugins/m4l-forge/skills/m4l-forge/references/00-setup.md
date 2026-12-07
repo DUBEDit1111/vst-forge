@@ -10,8 +10,9 @@ Check these before the first build. Report what is missing in one list; do not m
 | Python 3.9 or newer | Generator, audit, twin, tools | `python --version` (`python3` on macOS/Linux) |
 | Node 18 or newer | Only for `freeze-amxd.mjs` and for testing the web prototype's DSP module | `node --version` |
 | git | History and safe rollback | `git --version` |
+| numpy and scipy | Only for `maxcheck.py` (the real-Max rung) | `python -m pip install numpy scipy` |
 
-The generator, audit and twin need no packages beyond the Python standard library. Nothing here needs Max to be open.
+The generator, audit and twin need no packages beyond the Python standard library and never open Max. `maxcheck.py` finds Live's bundled Max by itself (Windows: `C:\ProgramData\Ableton\Live 12 Suite\Resources\Max\Max.exe`); if it reports "no Max found", set the `MAX_EXE` environment variable to the Max executable. Live can stay open while it runs; close any other Max window first.
 
 ## Where devices go
 

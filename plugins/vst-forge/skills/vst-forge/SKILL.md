@@ -46,7 +46,7 @@ Build audio plugins that load in every DAW, never click, and are measured before
 2. **Never say done for something not run.** Silence in a test is INCONCLUSIVE, not PASS. Report real numbers.
 3. **Independent expected values.** Never compute a test's expected value with the code under test. Plant a bug once to prove each new check can fail.
 4. **Audio thread:** no allocation, locks, I/O, logging, GUI calls or exceptions in `processBlock`. Pre-allocate in `prepareToPlay`. `juce::ScopedNoDenormals` first.
-5. **Smooth every audible control** (gain ~5 ms, cutoff ~20 ms in log-frequency); crossfade discrete switches; snap smoothers to restored values at load.
+5. **Smooth every audible control** (5 to 20 ms; the template smooths gain, drive and cutoff at 20 ms, cutoff in log-frequency); crossfade discrete switches; snap smoothers to restored values at load.
 6. **Parameter IDs and plugin/manufacturer codes are permanent** once released. New features default off and are bit-exact with the old sound when off.
 7. **Host contract:** crossfaded `processBlockBypassed`, any block size (0, 1, huge), 44.1–192 kHz, mono and stereo, garbage state ignored, pluginval strictness 10 on several seeds.
 8. **Windows builds** use the static MSVC runtime (template does) and Release config; keep build trees in a short path outside `%TEMP%`.

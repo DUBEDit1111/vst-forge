@@ -93,8 +93,9 @@ def main() -> int:
         print("  plant a bug that still runs, so a named check has to see it.")
         return 1
     if a.file.endswith((".genexpr", ".gendsp")):
-        print("  NOT CAUGHT, and it could not be: the measured checks run sim_twin.py, not the gen code.")
-        print("  Only the audit reads the gen code (fences, Params). Plant a DSP bug in sim_twin.py instead.")
+        print("  NOT CAUGHT offline, and it could not be: the measured checks run sim_twin.py, not the gen code.")
+        print("  Only the audit reads the gen code (fences, Params). Plant a DSP bug in sim_twin.py instead,")
+        print("  or run maxcheck.py (needs Max): it compiles the gen code in Max and compares it with the twin.")
         return 1
     print("  NOT CAUGHT: every check stayed green. Add or sharpen a check, then re-run.")
     return 1

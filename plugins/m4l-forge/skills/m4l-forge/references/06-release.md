@@ -5,6 +5,7 @@ A release goes to a stranger's computer: it must load without extra files, must 
 ## Before any release
 
 - [ ] Gate green: `make_device.py`, `audit_device.py`, `sim_twin.py`, each new check proven red once.
+- [ ] `python maxcheck.py --runs 3` OK on the final build (real Max, three cold compiles), with `SCENARIOS` covering every audible control.
 - [ ] Labels pass `tools/check_labels.py <Device>.amxd` with no FAIL, and the cold-read test is done (`04-parameters-ui.md`).
 - [ ] Frozen: `node freeze-amxd.mjs <Device>.maxpat dist/<Device>.amxd <kind>`. A device with no js, .gendsp or sub-patcher files is already self-contained; freezing it is harmless.
 - [ ] Loaded in Live from the `dist` copy, log clean, Live checklist done (`05-testing.md`).

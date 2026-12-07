@@ -129,6 +129,29 @@ t = Twin(tone=20000, output=-12)
 t.tick(0.1, 0.1)
 check("Restored Output -12 dB on the first sample (10^(-12/20) = 0.2511886)", abs(t.gS - 0.2511886) < 0.0000001, t.gS)   # planted: started never 0
 
+# Every control moves the output. Wiring a dial proves nothing if the DSP ignores its value:
+# for each PARAMS entry, set it to its min and to its max (others at default) and require the
+# output on a broadband test signal to differ from the default output by more than -40 dB.
+# Generic on purpose: a control added later is covered without writing a new check.
+import random
+_rng = random.Random(1)
+_sig = [(_rng.uniform(-0.3, 0.3), _rng.uniform(-0.3, 0.3)) for _ in range(int(0.1 * SR))]
+def _render(**kw):
+    t = Twin(**kw)
+    return [t.tick(a, b) for a, b in _sig]
+_ref = _render()
+_ref_e = sum(a * a + b * b for a, b in _ref) / len(_ref)
+for _name, (_dflt, _lo, _hi) in PARAMS.items():
+    _moves = []
+    for _v in (_lo, _hi):
+        if _v == _dflt:
+            continue
+        _y = _render(**{_name: _v})
+        _d = sum((a - c) ** 2 + (b - e) ** 2 for (a, b), (c, e) in zip(_y, _ref)) / len(_ref)
+        _moves.append(10 * math.log10(max(_d / _ref_e, 1e-30)))
+    check("Control '%s' moves the output (min and max vs default, > -40 dB)" % _name,
+          bool(_moves) and min(_moves) > -40, min(_moves) if _moves else None)   # planted: Output ignored
+
 check("every output sample was a finite number", all_finite)   # planted: NaN in the return
 print("SIM TWIN: " + ("FAIL" if fails else "OK"))
 sys.exit(1 if fails else 0)

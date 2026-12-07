@@ -173,6 +173,58 @@ int main()
         check ("editor create/destroy x5", ok);
     }
 
+    // 10. every parameter moves the output (a dead control passes every other test here).
+    // Generic: each parameter in turn at its lowest and highest value, the rest at default,
+    // on broadband noise through a fresh processor; the output must differ from the
+    // all-defaults output by more than -40 dB. A parameter added later is covered with no
+    // new code. A parameter that only matters in combination with another (a mode switch,
+    // a depth at zero) needs its own test: list it in `combo` and write that test.
+    {
+        const std::vector<juce::String> combo {};
+        auto render = [] (int index, float norm) {
+            ToneDriveProcessor p;
+            p.setPlayConfigDetails (2, 2, 48000.0, 512);
+            p.prepareToPlay (48000.0, 512);
+            // set AFTER prepare, as host automation does: a plugin that reads a parameter
+            // only in prepareToPlay ignores automation and must fail here
+            if (index >= 0) p.getParameters()[index]->setValueNotifyingHost (norm);
+            std::mt19937 nz (3);
+            std::uniform_real_distribution<float> u (-0.3f, 0.3f);
+            juce::MidiBuffer midi; std::vector<float> out;
+            for (int b = 0; b < 10; ++b)
+            {
+                juce::AudioBuffer<float> buf (2, 512);
+                for (int i = 0; i < 512; ++i) { buf.setSample (0, i, u (nz)); buf.setSample (1, i, u (nz)); }
+                p.processBlock (buf, midi);
+                for (int i = 0; i < 512; ++i) { out.push_back (buf.getSample (0, i)); out.push_back (buf.getSample (1, i)); }
+            }
+            return out;
+        };
+        const auto ref = render (-1, 0.0f);
+        double refE = 0;
+        for (float v : ref) refE += (double) v * v;
+        ToneDriveProcessor probe;
+        const auto& params = probe.getParameters();
+        for (int k = 0; k < params.size(); ++k)
+        {
+            auto* wp = dynamic_cast<juce::AudioProcessorParameterWithID*> (params[k]);
+            const juce::String id = wp ? wp->paramID : juce::String (k);
+            if (std::find (combo.begin(), combo.end(), id) != combo.end()) continue;
+            double worst = 1e9; int tried = 0;
+            for (float norm : { 0.0f, 1.0f })
+            {
+                if (std::abs (norm - params[k]->getDefaultValue()) < 1e-6f) continue;
+                const auto y = render (k, norm);
+                double d = 0;
+                for (size_t i = 0; i < y.size(); ++i) d += (double) (y[i] - ref[i]) * (y[i] - ref[i]);
+                worst = std::min (worst, 10.0 * std::log10 (std::max (d / std::max (refE, 1e-30), 1e-30)));
+                ++tried;
+            }
+            const auto name = "parameter '" + id + "' moves the output (lowest and highest vs default, > -40 dB)";
+            check (name.toRawUTF8(), tried > 0 && worst > -40.0);
+        }
+    }
+
     // 9. latency and tail reported honestly
     {
         ToneDriveProcessor p;

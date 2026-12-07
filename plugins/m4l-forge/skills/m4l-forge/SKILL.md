@@ -22,7 +22,7 @@ Build Max for Live devices that load, do not click, and are measured before anyo
    - the `.genexpr`: one `Param` per dial, same name as the dial's `prepend`, same range and default.
    - `sim_twin.py`: `PARAMS` (the audit compares it with the genexpr), `Twin.__init__` (argument names and each History's starting value) and the `tick()` body.
    Name every control by the plain-language rules and run `tools/check_labels.py <Device>.amxd`. → `references/02-max-for-live.md`, `04-parameters-ui.md`
-5. **Gate.** After every change: `python make_device.py && python audit_device.py && python sim_twin.py`, plus `tools/check_labels.py` whenever a label changed. Read the **first** FAIL only. Then the Live rungs in `05-testing.md` (load, log, checklist), which need the user's Live.
+5. **Gate.** After every change: `python make_device.py && python audit_device.py && python sim_twin.py`, plus `tools/check_labels.py` whenever a label changed. Read the **first** FAIL only. After a DSP change, and with `--runs 3` before release: `python maxcheck.py` (needs Max; compiles the built gen~ in Max and compares it with the twin). Then the Live rungs in `05-testing.md` (load, log, checklist), which need the user's Live.
 6. **Report.** What changed in sound terms · how it was verified (commands, numbers) · what to try in Live · what is still unverified.
 7. **Release.** Freeze, checklist, package. → `references/06-release.md`
 
@@ -57,7 +57,7 @@ Build Max for Live devices that load, do not click, and are measured before anyo
 
 ## What is in this skill
 
-- `templates/m4l/`: an audio effect ("ToneDrive": tone, drive, output), the same sound design as the `vst-forge` starter plugin. `make_device.py` writes a readable `.maxpat` and a `.amxd` in the container layout Live's own devices use. `audit_device.py` checks the parameter contract, cords, layout, the gen~ fences and that the twin declares the same Params. `sim_twin.py` is a Python twin of the gen~ code with measured checks. `freeze-amxd.mjs` embeds js and gen~ dependencies without opening Max.
+- `templates/m4l/`: an audio effect ("ToneDrive": tone, drive, output), the same sound design as the `vst-forge` starter plugin. `make_device.py` writes a readable `.maxpat` and a `.amxd` in the container layout Live's own devices use. `audit_device.py` checks the parameter contract, cords, layout, the gen~ fences, dead controls (a dial not cabled to gen~, a Param no dial sets or the code never reads), 16 Max, js and gen~ traps that silenced or broke real devices with no error, and that the twin declares the same Params. The twin requires every control to move the output. `sim_twin.py` is a Python twin of the gen~ code with measured checks. `maxcheck.py` runs the built gen~ in Max (offline, silent) and requires it to match the twin; `--runs 3` is the cold-start check. `freeze-amxd.mjs` embeds js and gen~ dependencies without opening Max.
 - `templates/web/prototype.html`: a single-file browser prototype of the same effect, with a DSP module Node can test. Use it to try a sound before committing to a device.
 - `tools/new_device.py`: copies and renames the template.
 - `tools/plant_bug.py`: plants one bug in a scratch copy, regenerates, runs the audit and the twin, and reports which checks went red (exit 1 if none did).
@@ -65,7 +65,7 @@ Build Max for Live devices that load, do not click, and are measured before anyo
 
 ## Known limits (say them, do not hide them)
 
-- The twin is a hand-written mirror. The audit proves its Params match the genexpr; it does not prove the DSP lines match. After any DSP change, re-read both side by side, and treat the Live listen as the proof.
-- Nothing here runs Max. CI covers the generator, audit and twin on Windows, macOS and Linux. Loading in Live is always a manual rung.
+- The twin is a hand-written mirror. Offline, the audit proves only that its Params match the genexpr. `maxcheck.py` proves the DSP lines match, on the scenarios it runs, but only where Max is installed.
+- CI has no Max: it covers the generator, audit and twin on Windows, macOS and Linux. `maxcheck.py` is proven on Windows with Live 12 Suite's Max; its macOS paths are untested. Loading in Live is always a manual rung.
 - The template is an audio effect. Instruments (`iiii`) and MIDI effects (`mmmm`) use the same container but a different object chain: see `02-max-for-live.md`.
 - To ship the same sound as a VST3, port the gen~ code to the `vst-forge` starter engine and diff it against the twin.

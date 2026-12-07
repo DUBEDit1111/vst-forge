@@ -30,7 +30,7 @@ cmake --build build --config Release --target EngineTests ProcessorTests <Name>_
 
 **Real-time safety.** Inside `processBlock` never allocate (`new`, `push_back`, `juce::String`, `std::function` capture), lock a mutex, do I/O (`DBG` and file logging included), touch the GUI, or throw. Pre-allocate in `prepareToPlay`. Share data with the GUI through `std::atomic` or `juce::AbstractFifo`. First line of every audio callback: `juce::ScopedNoDenormals`.
 
-**Parameters.** `AudioProcessorValueTreeState` with one `createLayout()` and `ParameterID{"id", 1}`. IDs never change after release (saved sessions and automation point at them); display names can. Log skew for Hz and ms (`setSkewForCentre`). Value-to-text functions with units. Cache raw pointers once (`getRawParameterValue`); never look up by ID on the audio thread. Smooth everything audible (gain ~5 ms, cutoff ~20 ms in log-frequency, delay time 50–200 ms); never smooth discrete choices, crossfade them. A new feature defaults to off and is **bit-exact with the old path when off**, so old sessions sound unchanged.
+**Parameters.** `AudioProcessorValueTreeState` with one `createLayout()` and `ParameterID{"id", 1}`. IDs never change after release (saved sessions and automation point at them); display names can. Log skew for Hz and ms (`setSkewForCentre`). Value-to-text functions with units. Cache raw pointers once (`getRawParameterValue`); never look up by ID on the audio thread. Smooth everything audible (gain and cutoff 5 to 20 ms, cutoff in log-frequency; the template uses 20 ms on all three of its controls; delay time 50–200 ms); never smooth discrete choices, crossfade them. A new feature defaults to off and is **bit-exact with the old path when off**, so old sessions sound unchanged.
 
 **Bypass.** Hosts bypass a VST3 by calling `processBlockBypassed`. Override it and crossfade over ~5 ms with the engine still running (state stays warm, no click). Fully bypassed output equals the input bit for bit. If you override `getBypassParameter()`, you get `processBlock` and must honour bypass yourself. JUCE's default bypass clicks.
 
@@ -68,7 +68,7 @@ cmake --build build --config Release --target EngineTests ProcessorTests <Name>_
 ## Verification ladder (before a DAW sees it)
 
 1. `EngineTests` (no JUCE, seconds): measured responses against textbook facts, stability fuzz, zipper bound, bounded output, sample-rate independence.
-2. `ProcessorTests` (whole plugin): block sizes 0/1/3/17/64/4096, rate churn, layouts, state round-trip, garbage state, parameter fuzz under audio, bypass exact and click-free, editor open/close churn, honest latency/tail.
+2. `ProcessorTests` (whole plugin): block sizes 0/1/3/17/64/4096, rate churn, layouts, state round-trip, garbage state, parameter fuzz under audio, bypass exact and click-free, editor open/close churn, honest latency/tail, every parameter moves the output.
 3. pluginval strictness 10 on several seeds, then once without `--skip-gui-tests`.
 4. In the DAW: audio passes, automation is smooth, save/reopen sounds identical, duplicated instances are independent, freeze/bounce equals playback, buffer 64→2048 and 44.1→96 kHz without clicks, bypass click-free, CPU against a comparable stock plugin.
 5. Ears, blind A/B where it matters.

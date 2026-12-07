@@ -60,7 +60,7 @@ Run `python <skill-dir>/tools/new_device.py <dest> --name MyDevice`. It copies t
 ## Device rules
 
 - Never feed a parameter straight into audio: smooth at signal rate (`line~ 20`, `slide~`, or a one-pole in gen~). Do not smooth discrete choices; crossfade audio instead.
-- Init on `[live.thisdevice]`, **never `loadbang`** (Live API not ready, params not restored).
+- Init on `[live.thisdevice]` for anything that talks to Live (`loadbang` can fire before the Live API is ready and before parameters are restored). Both fire in a generated device (measured 2026-12-06, Live 12.4.16). One hand-edited device logged "patchcord source not found" for live.thisdevice cords: after a load, check the Max window.
 - Persist non-parameter state in `pattr @parameter_enable 1` (hidden, stored-only) or `coll @embed 1`; encode paths with `encodeURIComponent`. Off-screen `live.*` parameters survive a Live save reliably; check what the host guarantees before inventing persistence.
 - Never force a page at load; Live restores a page param itself. Re-apply a stored page with a stored value + `del 300`.
 - Unique buffers per instance: `buffer~ ---name` (`---` is replaced per device).

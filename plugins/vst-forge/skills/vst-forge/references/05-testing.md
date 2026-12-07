@@ -28,6 +28,8 @@ python <skill-dir>/tools/plant_bug.py . --file Source/Engine.h   --find "std::ta
 
 Never hand-edit the real source for this: a forgotten restore ships the bug. Note beside each check which planted bug it caught.
 
+`plant_bug.py` reaches only the engine tests (no JUCE). For the processor battery, the skill's repository has `scripts/vst_selftest.py`: given a configured build (`--project <dir> --build-dir <dir>`), it patches one bug at a time into the project's `Source`, rebuilds only `ProcessorTests`, requires a FAIL naming the expected check, and restores the file. Copy its `PROC_BUGS` list pattern for your own plugin's processor checks.
+
 ### Worked bounds
 
 - **Zipper**: make the jump at a sine peak. A sine of peak A at f moves at most `2π·f/fs·A` per sample; allow that at the largest gain the jump reaches, ×1.05. An unsmoothed step shows a jump about the size of the whole level change.
@@ -36,7 +38,9 @@ Never hand-edit the real source for this: a forgotten restore ships the bug. Not
 
 ## What ProcessorTests should cover
 
-Block sizes 0, 1, 3, 17, 64, 4096 and a block larger than promised; sample-rate changes (44.1 → 192 → 48 kHz); mono and stereo layouts; state save → load round-trip equals; garbage, truncated and empty state does not crash; parameter fuzz under audio stays finite and bounded; host bypass is exact when fully bypassed and click-free in transition; editor open/close churn; reported latency and tail match reality.
+Block sizes 0, 1, 3, 17, 64, 4096 and a block larger than promised; sample-rate changes (44.1 → 192 → 48 kHz); mono and stereo layouts; state save → load round-trip equals; garbage, truncated and empty state does not crash; parameter fuzz under audio stays finite and bounded; host bypass is exact when fully bypassed and click-free in transition; editor open/close churn; reported latency and tail match reality; **every parameter moves the output**.
+
+The last one catches a dead control: a parameter that is in the layout, saved, automated and shown on a knob, but that the DSP never reads. Every other test passes it. The template's test is generic: each parameter in turn at its lowest and highest value, on noise, must change the output by more than −40 dB against all-defaults, so a parameter you add later is covered without new code. A parameter that only acts together with another (a mode switch, a depth at zero) goes in the test's `combo` list with a test of its own.
 
 ## Seams
 
@@ -55,7 +59,7 @@ Test through public boundaries: the engine's audio in/out and setters; the proce
 | Rung | Tool | Time | Catches |
 |---|---|---|---|
 | Engine oracle | `EngineTests` | seconds | wrong maths, instability, zipper, rate dependence |
-| Processor abuse | `ProcessorTests` | seconds | block sizes, rate churn, layouts, state, garbage state, bypass, editor |
+| Processor abuse | `ProcessorTests` | seconds | block sizes, rate churn, layouts, state, garbage state, bypass, editor, dead controls |
 | pluginval | strictness 10, several seeds | minutes | host-contract violations, fuzz crashes, threading |
 | DAW check | the user's DAW | minutes | automation, save/reopen, freeze/bounce, CPU, real-world loading |
 | Ears | blind A/B | their time | everything measurements miss |

@@ -51,6 +51,7 @@ cd ~/dev/WarmTape && ./scripts/build.sh        # Windows: powershell -ExecutionP
 - **A generator** (`make_device.py`) that writes a readable `.maxpat` and a `.amxd` from a table of dials and a gen~ codebox file. Output is byte-identical on every run.
 - **A static audit** for the things Max and Live fail on silently: duplicate parameter names, cords to missing inlets, controls outside the 169 px device strip, gen~ code that compiles to nothing, a dial whose range differs from its gen~ Param.
 - **A sim twin**: the gen~ maths in Python with measured checks (−3.01 dB at cutoff, bounded drive, no zipper, mono stays mono, exact unity after automation).
+- **A real-Max check** (`maxcheck.py`): runs the built gen~ in Max with no audio device and requires it to match the twin sample for sample, so gen~ code that Max refuses, or that drifted from the twin, fails before you load it. `--runs 3` repeats it in fresh Max launches (cold start).
 - **Tools**: `new_device.py` (copy and rename the template), `plant_bug.py` (break a scratch copy and report which checks went red), `check_labels.py`, and `freeze-amxd.mjs` (embed dependencies without Max).
 - **References**: setup, workflow, the `.amxd` format, the Live parameter contract, gen~ rules, labels and layout, testing, release.
 - **A browser prototype** of the same effect for trying a sound before building a device.
@@ -68,7 +69,7 @@ cd ~/dev/WarmTape && python make_device.py && python audit_device.py && python s
 
 Then drag `WarmTape.amxd` onto a track in Live.
 
-**What is and is not verified.** `python scripts/m4l_selftest.py` scaffolds a device, runs the gate, plants 17 bugs and requires each to be caught, and runs in CI on Windows, macOS and Linux. Nothing in CI opens Max or Live, so a passing self-test does not prove a device loads: load it in Live and check the log. The untouched template was loaded in Live 12.4 on Windows (December 2026): it compiled, the log was clean, and its filter response measured in Live matched the closed-form curve within 0.01 dB at three settings. The container writer is the one used for devices that load in Live 12.4 on Windows; a load on macOS has not been confirmed yet. The template is an audio effect; instruments and MIDI effects follow the notes in [02-max-for-live.md](plugins/m4l-forge/skills/m4l-forge/references/02-max-for-live.md).
+**What is and is not verified.** `python scripts/m4l_selftest.py` scaffolds a device, runs the gate, plants 37 bugs (four dead controls, sixteen Max, js and gen~ traps from real devices) and requires each to be caught, and runs in CI on Windows, macOS and Linux. Nothing in CI opens Max or Live, so a passing self-test does not prove a device loads: load it in Live and check the log. Where Max is installed, `python scripts/m4l_selftest.py --max` adds the real-Max rung: the untouched template must match its twin in Max, and two planted gen~ bugs that pass the audit and the twin (a filter drift, a typo Max will not compile) must fail it. That stage passed on Windows with Live 12 Suite's Max (December 2026: the template at −149 dB, 3 of 3 cold runs); it has not been run on macOS. The untouched template was loaded in Live 12.4 on Windows (December 2026): it compiled, the log was clean, and its filter response measured in Live matched the closed-form curve within 0.01 dB at three settings. The container writer is the one used for devices that load in Live 12.4 on Windows; a load on macOS has not been confirmed yet. The template is an audio effect; instruments and MIDI effects follow the notes in [02-max-for-live.md](plugins/m4l-forge/skills/m4l-forge/references/02-max-for-live.md).
 
 Devices you generate are your own. They contain no JUCE code, so the JUCE licence below does not apply to them.
 
@@ -81,6 +82,7 @@ This repository (skill text, template, tools) is MIT-licensed. **The plugins you
 ## Status
 
 - Windows: template builds, both test batteries and pluginval strictness 10 pass (verified locally).
+- Planted bugs: `python scripts/vst_selftest.py` plants 5 engine bugs and requires each to be caught (and a comment-only change not to be). With `--project <dir> --build-dir <dir>` it also plants 5 processor bugs (Output or Drive ignored during playback, a hard bypass switch, state never restored, a quad layout accepted), rebuilds ProcessorTests for each and requires it to fail, then restores the source. All 10 were caught on Windows with JUCE 9.0.5 (December 2026); the CI build job runs it on all three systems.
 - macOS and Linux: covered by the CI workflow in `.github/workflows/template-ci.yml`; see the latest CI run for status.
 - Not covered: AAX (Pro Tools), CLAP, iOS AUv3.
 

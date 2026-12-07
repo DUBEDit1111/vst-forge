@@ -11,11 +11,11 @@ gen~ is a language of time: the codebox runs once per sample. Think in ramps and
 - Operators: abs sign floor ceil round fract min max clamp scale wrap fold mod pow sqrt exp exp2 log log2 sin cos tan tanh atan2 mtof ftom dbtoa atodb mstosamps sampstoms phasor cycle noise train triangle latch change delta sah accum counter dcblock slide mix smoothstep interp peek poke sample fixdenorm fixnan; constants `samplerate`, `vectorsize`, `pi`, `twopi`.
 - `exportcode` → C++ usable in JUCE; RNBO uses the same language.
 
-## Fences (each silently kills the compile in Live)
+## Fences (1, 2 and 5 silently killed real compiles; 3 is a safe default)
 
 1. ASCII only, comments included (no `·`, `−`, `π`, `χ`).
 2. No scientific notation in History initialisers (`History h(1e-9)` breaks; write `0.000000001`).
-3. No Param or History named after an operator or keyword (`rate`, `fract`, `fold`, `gate`, `delay`, `data`, `mix`, `phasor`…). The obvious name for a dial is often taken: a Rate dial cannot drive `Param rate`. Add a prefix or suffix (`ratehz`, `foldtime`, `held`). `GEN_OPS` in `audit_device.py` is the full list, and the audit fails on any of them.
+3. No Param or History named after an operator or keyword (`rate`, `fract`, `fold`, `gate`, `delay`, `data`, `mix`, `phasor`…). The obvious name for a dial is often taken: a Rate dial cannot drive `Param rate`. Add a prefix or suffix (`ratehz`, `foldtime`, `held`). `GEN_OPS` in `audit_device.py` is the full list, and the audit fails on any of them. Measured 2026-12-06 in Live 12.4.16: Params named mix, gate, fract, fold, delay and rate compiled and worked, so this is a free safe default, not a proven silence bug (Histories and older Max untested).
 4. A Param sees only the last message per audio block (filter note messages upstream).
 5. `clamp()` / `clip()` bounds must be plain numbers. `clamp(fc, 10, 0.45 * samplerate)` makes gen~ build a hidden `max(lo, hi)` that the per-sample code sometimes cannot see: `undeclared identifier 'max_NN'` and a silent device. It is intermittent (measured 0/6 compiles in one device, and a clean load in another), so a good load proves nothing. Write `x = clamp(fc, 10, 20000); if (x > 0.45 * samplerate) { x = 0.45 * samplerate; }`. The audit fails on any non-numeric bound.
 
